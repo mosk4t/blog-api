@@ -1,6 +1,7 @@
 """Populate the blog database with realistic, repeat-safe demo data."""
 
 import random
+from datetime import timedelta
 from time import perf_counter
 from typing import Any
 
@@ -8,6 +9,7 @@ from django.contrib.auth.hashers import make_password
 from django.core.management import BaseCommand, CommandError
 from django.core.management.base import CommandParser
 from django.db import transaction
+from django.utils import timezone
 from django.utils.text import slugify
 from faker import Faker
 
@@ -17,16 +19,21 @@ from apps.blog.models import Category, Comment, Post, Tag
 DEFAULT_USERS = 20
 DEFAULT_POSTS = 100
 DEFAULT_COMMENTS = 500
+EDITED_POST_PROBABILITY = 0.30
+SECONDS_PER_DAY = 24 * 60* 60
 SEED_PASSWORD = "DemoPassword2026!"
 PUBLISHED_RATIO = 0.70
 UNCATEGORIZED_RATIO = 0.10
 INACTIVE_RATIO = 0.15
 STAFF_RATIO = 0.10
+MAX_EDIT_DAYS = 30 
 MAX_TAGS_PER_POST = 5
+MIN_EDIT_DAYS = 1
 MIN_PARAGRAPHS = 3
 MAX_PARAGRAPHS = 5
 MIN_COMMENT_SENTENCES = 1
 MAX_COMMENT_SENTENCES = 3
+POST_DATE_SPAN_DAYS = 365
 POST_TITLE_WORDS = 7
 FIRST_DUPLICATE_SUFFIX = 2
 
@@ -159,6 +166,7 @@ class Command(BaseCommand):
         tags: list[Tag], count: int, require_published: bool,
     ) -> list[Post]:
         existing_slugs = set(Post.objects.values_list("slug", flat=True))
+        existing_posts = list(Post.objects.all())
         published_exists = Post.objects.filter(status=Post.Status.PUBLISHED).exists()
         pending: list[Post] = []
         for index in range(count):
@@ -190,10 +198,22 @@ class Command(BaseCommand):
                 )
             )
         Post.objects.bulk_create(pending)
+        now = timezone.now()
+        for post in pending:
+            seconds_ago = random.randint(0, POST_DATE_SPAN_DAYS * SECONDS_PER_DAY,)
+            post.created_at = now - timedelta(seconds=seconds_ago)
+            available_days = min(MAX_EDIT_DAYS, (now - post.created_at).days,)
+            if available_days >= MIN_EDIT_DAYS and random.random() < EDITED_POST_PROBABILITY:
+                edit_days = random.randint(MIN_EDIT_DAYS, available_days,)
+                post.updated_at = (post.created_at + timedelta(days=edit_days))
+            else: 
+                post.updated_at = post.created_at
+        if pending:
+            Post.objects.bulk_update(pending, ["created_at", "updated_at"],)
         for post in pending:
             selected = random.sample(tags, k=random.randint(0, min(MAX_TAGS_PER_POST, len(tags))))
             post.tags.set(selected)
-        return list(Post.objects.all())
+        return existing_posts + pending
 
     def _create_comments(
         self, fake: Faker, users: list[User], posts: list[Post], count: int,
@@ -211,3 +231,13 @@ class Command(BaseCommand):
             for _ in range(count)
         ]
         Comment.objects.bulk_create(pending)
+        now = timezone.now()
+        for comment in pending:
+            earliest = comment.post.created_at
+            available_seconds = max(0, int((now - earliest).total_seconds()),)
+            random_seconds = random.randint(0, available_seconds,)
+            comment.created_at = (earliest + timedelta(seconds=random_seconds))
+
+        if pending: 
+            Comment.objects.bulk_update(pending, ["created_at"],)
+

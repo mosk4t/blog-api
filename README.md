@@ -131,3 +131,44 @@ credentials are not available to this project). Keep both homework branches:
 
 A ready-made local Git history is available in the separately provided Git
 bundle, in addition to zip archives for each homework.
+
+
+## Homework 3 - Django ORM 
+
+Homework 3 extends the existing Blog API ptoject with realistic seed dates and 50 Django ORM queries.
+
+### Part 1 - Realistic Dates 
+
+The seed command now generates:
+
+- Post creation dates within the last 365 days.
+- Approximately 30% of posts with modified dates.
+- Comment dates between post creation and current time.
+
+Dates are updated using bulk_update().
+
+### Part 2 - Queries command 
+
+Run all read queries:
+
+'''bash
+py manage.py queries
+'''
+
+Run a specific query:
+
+'''bash
+py manage.py queries --number 31
+'''
+
+Show generated SQL:
+
+'''bash
+py manage.py queries --number 6 --sql
+'''
+
+### Part 3 - 50 ORM queries
+
+The queries are defined in apps/blog/queries.py
+
+The management command is defined in apps/blog/management/commands/queries.py
