@@ -172,3 +172,26 @@ py manage.py queries --number 6 --sql
 The queries are defined in apps/blog/queries.py
 
 The management command is defined in apps/blog/management/commands/queries.py
+
+### Example output 
+'''text
+#31 categories_with_post_count - 1 SQL Query
+  Python {'post_count': 18}
+  Django {'post_count': 12}
+  {8 rows}
+'''
+
+### Testing 
+'''bash
+py manage.py check
+py manage.py test.apps.blog.tests_hw3
+py manage.py queries --number 24
+py manage.py queries --number 26 
+'''
+
+### ORM Optimization
+
+- Queriees 1-39 and 28-50 use one SQL query.
+- Query 45 uses select_related().
+- Queries 46-47 use prefetch_related().
+- Queries 48-50 use Subquery and Exists.
