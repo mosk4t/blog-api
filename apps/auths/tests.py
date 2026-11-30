@@ -17,7 +17,7 @@ class UserTests(TestCase):
 
     def test_registration(self):
         response = self.client.post(
-            reverse("auth-register"),
+            reverse("user-register"),
             {
                 "email": "learner@example.com",
                 "password": "strong-test-password-123",

@@ -22,6 +22,6 @@ class PostVisibilityTests(TestCase):
         )
 
     def test_anonymous_only_sees_published_posts(self):
-        response = self.client.get("/api/posts/")
+        response = self.client.get("/api/blog/v1/posts")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["count"], 1)
