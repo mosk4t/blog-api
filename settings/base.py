@@ -3,10 +3,12 @@
 from datetime import timedelta
 from pathlib import Path
 
-from settings.conf import BLOG_ALLOWED_HOSTS, BLOG_SECRET_KEY
+from settings.conf import BLOG_ALLOWED_HOSTS, BLOG_REDIS_URL, BLOG_SECRET_KEY
 from settings.unfold import UNFOLD
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+ACCESS_TOKEN_LIFETIME = timedelta(minutes=15)
+REFRESH_TOKEN_LIFETIME = timedelta(days=1)
 SECRET_KEY = BLOG_SECRET_KEY
 ALLOWED_HOSTS = BLOG_ALLOWED_HOSTS
 
@@ -64,15 +66,25 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.IsAuthenticatedOrReadOnly",
+        "rest_framework.permissions.IsAuthenticated",
     ],
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
-    "PAGE_SIZE": 20,
 }
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ACCESS_TOKEN_LIFETIME": ACCESS_TOKEN_LIFETIME,
+    "REFRESH_TOKEN_LIFETIME": REFRESH_TOKEN_LIFETIME,
+    "AUTH_HEADER_TYPES": ("Bearer",),
 }
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": BLOG_REDIS_URL
+    }
+}
+CELERY_BROKER_URL = BLOG_REDIS_URL
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_BROKER_TASK_SERIALIZER = "json"
+CELERY_ACCEPT_CONTENT = ["json"]
+DEFAULT_FROM_EMAIL = "noreply@blog.local"
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True
