@@ -173,25 +173,45 @@ The queries are defined in apps/blog/queries.py
 
 The management command is defined in apps/blog/management/commands/queries.py
 
-### Example output 
-'''text
-#31 categories_with_post_count - 1 SQL Query
-  Python {'post_count': 18}
-  Django {'post_count': 12}
-  {8 rows}
-'''
+## Homework 4 — REST API, Redis, Celery
 
-### Testing 
-'''bash
-py manage.py check
-py manage.py test.apps.blog.tests_hw3
-py manage.py queries --number 24
-py manage.py queries --number 26 
-'''
+### API
 
-### ORM Optimization
+URLs have no / at the end. Send the token in Authorization: Bearer <access token>.
 
-- Queriees 1-39 and 28-50 use one SQL query.
-- Query 45 uses select_related().
-- Queries 46-47 use prefetch_related().
-- Queries 48-50 use Subquery and Exists.
+| Method | URL | Who | What |
+|—|—|—|—|
+| POST | /api/auths/v1/users/register | everyone | Create a user |
+| POST | /api/auths/v1/users/login | everyone | User in body, tokens in X-Access-Token / X-Refresh-Token |
+| POST | /api/auths/v1/token/refresh | everyone | {“refresh”: “...”} → new token in X-Access-Token |
+| GET, PATCH | /api/auths/v1/users/me | logged in | Own profile, PATCH changes the names |
+| GET | /api/blog/v1/categories | everyone | Categories A → Z (cached 10 min) |
+| GET | /api/blog/v1/tags | everyone | Tags A → Z (cached 10 min) |
+| GET | /api/blog/v1/posts | everyone | Published posts, 10 per page, ?page=2, ?category=<slug> |
+| POST | /api/blog/v1/posts | logged in | Create a post |
+| GET | /api/blog/v1/posts/<id> | everyone | One post, a draft only for its author |
+| PATCH | /api/blog/v1/posts/<id> | author | Change a post |
+| DELETE | /api/blog/v1/posts/<id> | author or staff | Delete a post |
+| GET, POST | /api/blog/v1/posts/<id>/comments | everyone / logged in | Comments of a published post |
+
+How to get a token:
+
+1. POST /api/auths/v1/users/login with {“email”: “...”, “password”: “...”}.
+   Seed users have the password DemoPassword2026!.
+2. Take the access token from the response header X-Access-Token (Postman: Headers tab).
+3. Send it as Authorization: Bearer <access token>. It lives 15 minutes.
+   Get a new one from token/refresh with the refresh token (lives 1 day).
+
+Postman collection: docs/blog-api.postman_collection.json.
+
+### Redis and Celery
+docker run -d —name blog-redis -p 6379:6379 redis:7
+docker exec -it blog-redis redis-cli ping   # PONG
+
+Add BLOG_REDIS_URL=redis://localhost:6379/0 to settings/.env, then:
+python manage.py migrate
+python manage.py seed
+python manage.py runserver
+celery -A settings worker —loglevel=info   # second terminal, add —pool=solo on Windows
+
+New-comment emails are printed in the worker terminal (console email backend).
