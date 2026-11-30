@@ -1,56 +1,58 @@
-"""Blog API representations."""
+"""Blog API serializers: ids in the requests, objects in the answers."""
 
 from rest_framework import serializers
 
+from apps.auths.models import User
 from apps.blog.models import Category, Comment, Post, Tag
-
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = ["id", "name", "slug"]
 
-
 class TagSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tag
         fields = ["id", "name", "slug"]
 
+class AuthorSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["id", "first_name", "last_name"]
 
-class PostSerializer(serializers.ModelSerializer):
-    author_email = serializers.EmailField(source="author.email", read_only=True)
+class PostListSerializer(serializers.ModelSerializer):
+    """A post in the list: author, category and tags are objects."""
+
+    author = AuthorSerializer(read_only=True)
+    category = CategorySerializer(read_only=True)
+    tags = TagSerializer(many=True, read_only=True)
+    comments_count = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Post
         fields = [
-            "id", "author", "author_email", "title", "slug", "body",
-            "category", "tags", "status", "created_at", "updated_at",
+            "id", "title", "slug", "author", "category",
+            "tags", "comments_count", "created_at",
         ]
-        read_only_fields = ["id", "author", "author_email", "created_at", "updated_at"]
-        extra_kwargs = {"slug": {"required": False, "allow_blank": True}}
 
-    def validate(self, attrs: dict) -> dict:
-        if "slug" not in attrs or not attrs["slug"]:
-            from django.utils.text import slugify
+class PostDetailSerializer(PostListSerializer):
+    """One post: the fields of the list + body and updated_at."""
 
-            from apps.blog.utils import unique_post_slug
+    class Meta(PostListSerializer.Meta):
+        fields = [*PostListSerializer.Meta.fields, "body", "updated_at"]
 
-            title = attrs.get("title", getattr(self.instance, "title", ""))
-            if self.instance and not attrs.get("title"):
-                return attrs
-            attrs["slug"] = unique_post_slug(slugify(title), self.instance)
-        return attrs
+class PostWriteSerializer(serializers.ModelSerializer):
+    """Input for create and change: category and tags are ids."""
 
+    class Meta:
+        model = Post
+        fields = ["title", "body", "category", "tags", "status"]
 
 class CommentSerializer(serializers.ModelSerializer):
-    author_email = serializers.EmailField(source="author.email", read_only=True)
+    """The client sends only body. The author comes back as an object."""
+
+    author = AuthorSerializer(read_only=True)
 
     class Meta:
         model = Comment
-        fields = ["id", "post", "author", "author_email", "body", "created_at"]
-        read_only_fields = ["id", "author", "author_email", "created_at"]
-
-    def validate_post(self, post: Post) -> Post:
-        if post.status != Post.Status.PUBLISHED:
-            raise serializers.ValidationError("Comments require a published post")
-        return post
+        fields = ["id", "author", "body", "created_at"]

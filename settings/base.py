@@ -4,7 +4,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from settings.conf import BLOG_ALLOWED_HOSTS, BLOG_REDIS_URL, BLOG_SECRET_KEY
-from settings.unfold import UNFOLD
+from settings.unfold import UNFOLD # noqa: F401
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ACCESS_TOKEN_LIFETIME = timedelta(minutes=15)
